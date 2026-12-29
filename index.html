@@ -6,94 +6,141 @@
 <title>مكتبتي العربية</title>
 <link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:light;--bg:#eef3f1;--page:#fff;--ink:#14302b;--accent:#0f6b5c;--mark:#ffe08a}
-@media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#10201d;--page:#182d29;--ink:#e6f1ee;--accent:#5cc7b2;--mark:#6b5300}}
-body{margin:0;background:var(--bg);color:var(--ink);font-family:Amiri,serif;font-size:20px}
-main{max-width:680px;margin:auto;padding:20px}
-button{font:inherit;cursor:pointer;background:var(--page);color:var(--ink);border:1px solid var(--accent);border-radius:6px;padding:4px 14px}
-.shelf{display:flex;flex-wrap:wrap;gap:6px;align-items:flex-end;border-bottom:10px solid var(--accent)}
-.book{writing-mode:vertical-rl;height:170px;background:var(--accent);color:var(--bg);padding:12px 10px}
-.book[aria-pressed=true]{height:190px}
-.tools{display:flex;flex-wrap:wrap;gap:8px;margin:18px 0}
-#text{background:var(--page);padding:24px;line-height:2.4;font-size:30px;border-radius:6px}
-#text span{cursor:pointer}
-#text span.on{background:var(--mark)}
-#meaning{min-height:2em;color:var(--accent)}
-audio{width:100%}
+:root{color-scheme:light;--bg:#eef3f1;--card:#fff;--ink:#14302b;--accent:#0f6b5c}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#10201d;--card:#182d29;--ink:#e6f1ee;--accent:#5cc7b2}}
+body{margin:0;padding:16px;background:var(--bg);color:var(--ink);font:19px Amiri,serif}
+button,input,.btn{font:inherit;background:var(--card);color:var(--ink);border:1px solid var(--accent);border-radius:6px;padding:4px 12px;cursor:pointer}
+[hidden]{display:none!important}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0}
+#shelf{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end;perspective:800px;border-bottom:14px solid var(--accent);min-height:210px;padding:0 10px}
+.book{writing-mode:vertical-rl;height:200px;width:54px;overflow:hidden;background:var(--accent);color:var(--bg);border:0;box-shadow:-8px 0 0 #0005;transition:transform .2s}
+.book:hover,.book:focus{transform:rotateY(-25deg) translateY(-8px)}
+button[aria-pressed=true]{background:var(--accent);color:var(--bg)}
+#stage{position:relative;width:max-content;margin:auto;direction:ltr}
+#stage canvas{display:block}
+#ink{position:absolute;inset:0}
+#txt{white-space:pre-wrap;background:var(--card);padding:20px;font-size:26px;line-height:2.2}
+.scroll{overflow:auto}
 </style>
 </head>
 <body>
-<main>
+<section id="library">
 <h1>مكتبتي العربية</h1>
-<div class="shelf" id="shelf"></div>
-<div class="tools">
-<button id="harakat">إخفاء الحركات</button>
-<button id="listen">اسمع</button>
-<button id="rec">سجّل صوتك</button>
-<button id="bigger" aria-label="تكبير الخط">أ+</button>
-<button id="smaller" aria-label="تصغير الخط">أ−</button>
+<div class="bar">
+<a class="btn" href="lessons.html">الدروس</a>
+<input id="email" type="email" placeholder="البريد الإلكتروني">
+<input id="pass" type="password" placeholder="كلمة المرور">
+<button id="login">دخول المعلم</button>
+<label class="btn" id="upbox" hidden>ارفع كتابًا <input id="file" type="file" accept=".pdf,.txt" hidden></label>
+<button id="logout" hidden>خروج</button>
 </div>
-<div id="text"></div>
-<p id="meaning" aria-live="polite">اضغط على كلمة لتعرف معناها.</p>
-<audio id="player" controls hidden></audio>
-</main>
+<p id="msg" aria-live="polite">جارٍ التحميل…</p>
+<div id="shelf"></div>
+</section>
+<section id="reader" hidden>
+<div class="bar">
+<button id="back">المكتبة</button>
+<span id="pdfTools" class="bar">
+<button id="prev">السابق</button><span id="num"></span><button id="next">التالي</button>
+<button id="out" aria-label="تصغير">−</button><button id="in" aria-label="تكبير">+</button>
+<button data-tool="mark">تظليل</button><button data-tool="pen">قلم</button><button data-tool="pencil">رصاص</button>
+<button id="undo">تراجع</button>
+</span>
+</div>
+<div class="scroll"><div id="stage"><canvas id="page"></canvas><canvas id="ink"></canvas></div><div id="txt" dir="auto"></div></div>
+</section>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script>
-// أضف دروسك هنا
-const lessons=[
-{title:"التعارف",text:"السَّلَامُ عَلَيْكُمْ. اِسْمِي أَحْمَدُ. أَنَا طَالِبٌ. أَنَا أُحِبُّ اللُّغَةَ العَرَبِيَّةَ."},
-{title:"في الفصل",text:"هَذَا فَصْلٌ. هَذَا كِتَابٌ وَهَذَا قَلَمٌ. المُعَلِّمُ فِي الفَصْلِ."},
-{title:"أسرتي",text:"هَذِهِ أُسْرَتِي. أَبِي طَبِيبٌ وَأُمِّي مُعَلِّمَةٌ. لِي أَخٌ وَأُخْتٌ."}
-];
-// المعاني: اكتب الكلمة بدون حركات
-const words={"طالب":"مَنْ يَدْرُسُ","اسمي":"ما يُنَادِينِي بِهِ النَّاسُ","أحب":"أَمِيلُ إِلَيْهِ","فصل":"غُرْفَةُ الدَّرْسِ","الفصل":"غُرْفَةُ الدَّرْسِ","كتاب":"نَقْرَأُ فِيهِ","قلم":"نَكْتُبُ بِهِ","المعلم":"مَنْ يُدَرِّسُ","معلمة":"امْرَأَةٌ تُدَرِّسُ","طبيب":"يُعَالِجُ المَرْضَى","أسرتي":"أَبِي وَأُمِّي وَإِخْوَتِي"};
-const $=id=>document.getElementById(id);
-const bare=s=>s.replace(/[\u064B-\u0652\u0670]/g,"");
-let current=0,showHarakat=true,size=30,recorder;
-function render(){
- $("text").replaceChildren(...lessons[current].text.split(" ").flatMap(w=>{
-  const s=document.createElement("span");
-  s.textContent=showHarakat?w:bare(w);
-  s.onclick=()=>{
-   document.querySelectorAll(".on").forEach(e=>e.classList.remove("on"));
-   s.classList.add("on");
-   const k=bare(w).replace(/[.،؟!]/g,"");
-   $("meaning").textContent=words[k]?k+": "+words[k]:"اسأل معلمك عن معنى: "+k;
-  };
-  return [s," "];
+// ▼▼ ضع بيانات Supabase هنا ▼▼
+const URL_="Project URL";
+const KEY="key";
+// ▲▲
+const $=id=>document.getElementById(id), say=t=>$("msg").textContent=t;
+let db,books,pdf,name,page=1,scale=1.2,tool=null,strokes=[],line=null,busy=Promise.resolve();
+pdfjsLib.GlobalWorkerOptions.workerSrc="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+const enc=s=>btoa(String.fromCharCode(...new TextEncoder().encode(s))).replace(/\+/g,"-").replace(/\//g,"_").replace(/=/g,"");
+const dec=s=>new TextDecoder().decode(Uint8Array.from(atob(s.replace(/-/g,"+").replace(/_/g,"/")),c=>c.charCodeAt(0)));
+const title=n=>{try{return dec(n.slice(14,n.lastIndexOf(".")))}catch{return n}};
+const get=k=>{try{return JSON.parse(localStorage.getItem(k))}catch{return null}};
+const put=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}};
+
+async function load(){
+ const {data:{session}}=await db.auth.getSession(), on=!!session;
+ $("upbox").hidden=$("logout").hidden=!on;
+ $("email").hidden=$("pass").hidden=$("login").hidden=on;
+ const {data,error}=await books.list("",{limit:200});
+ if(error)return say("تعذر تحميل الكتب: "+error.message);
+ const list=data.filter(f=>/\.(pdf|txt)$/.test(f.name));
+ say(list.length?"":"لا توجد كتب بعد.");
+ $("shelf").replaceChildren(...list.map(f=>{
+  const wrap=document.createElement("div"),b=document.createElement("button");
+  b.className="book";b.textContent=title(f.name);b.onclick=()=>open_(f.name);wrap.append(b);
+  if(on){const d=document.createElement("button");d.textContent="حذف";
+   d.onclick=async()=>{if(!confirm("هل تريد حذف الكتاب؟"))return;const r=await books.remove([f.name]);r.error?say(r.error.message):load()};
+   wrap.append(document.createElement("br"),d)}
+  return wrap;
  }));
- [...$("shelf").children].forEach((b,i)=>b.setAttribute("aria-pressed",i===current));
 }
-lessons.forEach((l,i)=>{
- const b=document.createElement("button");
- b.className="book";b.textContent=l.title;
- b.onclick=()=>{current=i;speechSynthesis?.cancel();render()};
- $("shelf").append(b);
-});
-$("harakat").onclick=e=>{showHarakat=!showHarakat;e.target.textContent=showHarakat?"إخفاء الحركات":"إظهار الحركات";render()};
-$("bigger").onclick=()=>$("text").style.fontSize=(size=Math.min(52,size+4))+"px";
-$("smaller").onclick=()=>$("text").style.fontSize=(size=Math.max(22,size-4))+"px";
-$("listen").onclick=()=>{
- if(!window.speechSynthesis){$("meaning").textContent="الاستماع غير متاح في هذا المتصفح.";return}
- speechSynthesis.cancel();
- const u=new SpeechSynthesisUtterance(lessons[current].text);
- u.lang="ar-SA";u.rate=.8;speechSynthesis.speak(u);
-};
-$("rec").onclick=async e=>{
- const btn=e.target;
- if(recorder?.state==="recording"){recorder.stop();btn.textContent="سجّل صوتك";return}
+async function open_(n){
+ name=n;const url=books.getPublicUrl(n).data.publicUrl,isPdf=n.endsWith(".pdf");
+ say("جارٍ فتح الكتاب…");
  try{
-  const stream=await navigator.mediaDevices.getUserMedia({audio:true}),parts=[];
-  recorder=new MediaRecorder(stream);
-  recorder.ondataavailable=ev=>parts.push(ev.data);
-  recorder.onstop=()=>{
-   stream.getTracks().forEach(t=>t.stop());
-   $("player").src=URL.createObjectURL(new Blob(parts,{type:recorder.mimeType}));
-   $("player").hidden=false;
-  };
-  recorder.start();btn.textContent="أوقف التسجيل";
- }catch{$("meaning").textContent="لم نستطع تشغيل الميكروفون. اسمح للموقع باستخدامه."}
+  if(isPdf){pdf=await pdfjsLib.getDocument({url,isEvalSupported:false}).promise;page=get("p:"+n)||1}
+  else{const r=await fetch(url);if(!r.ok)throw 0;$("txt").textContent=await r.text()}
+ }catch{return say("تعذر فتح الكتاب.")}
+ say("");$("library").hidden=true;$("reader").hidden=false;
+ $("pdfTools").hidden=$("stage").hidden=!isPdf;$("txt").hidden=isPdf;
+ if(isPdf)render();
+}
+function render(){
+ busy=busy.then(async()=>{
+  const p=await pdf.getPage(page),v=p.getViewport({scale}),c=$("page"),i=$("ink");
+  c.width=i.width=v.width;c.height=i.height=v.height;
+  await p.render({canvasContext:c.getContext("2d"),viewport:v}).promise;
+  $("num").textContent=page+" / "+pdf.numPages;
+  strokes=get(`a:${name}:${page}`)||[];draw();put("p:"+name,page);
+ }).catch(()=>{});
+}
+function draw(){
+ const i=$("ink"),x=i.getContext("2d");x.clearRect(0,0,i.width,i.height);x.lineCap=x.lineJoin="round";
+ for(const s of strokes){
+  x.strokeStyle={mark:"rgba(255,210,0,.4)",pen:"#1546c0",pencil:"rgba(60,60,60,.7)"}[s.t];
+  x.lineWidth={mark:16,pen:2.5,pencil:1.3}[s.t]*scale;
+  x.beginPath();s.p.forEach(([a,b],k)=>x[k?"lineTo":"moveTo"](a*i.width,b*i.height));x.stroke();
+ }
+}
+const pt=e=>{const r=$("ink").getBoundingClientRect();return[(e.clientX-r.left)/r.width,(e.clientY-r.top)/r.height]};
+$("ink").onpointerdown=e=>{if(!tool)return;$("ink").setPointerCapture(e.pointerId);line={t:tool,p:[pt(e)]};strokes.push(line)};
+$("ink").onpointermove=e=>{if(line){line.p.push(pt(e));draw()}};
+$("ink").onpointerup=$("ink").onpointercancel=()=>{if(line){line=null;put(`a:${name}:${page}`,strokes)}};
+document.querySelectorAll("[data-tool]").forEach(b=>b.onclick=()=>{
+ tool=tool===b.dataset.tool?null:b.dataset.tool;
+ document.querySelectorAll("[data-tool]").forEach(o=>o.setAttribute("aria-pressed",o.dataset.tool===tool));
+ $("ink").style.touchAction=tool?"none":"auto";
+});
+$("undo").onclick=()=>{strokes.pop();draw();put(`a:${name}:${page}`,strokes)};
+$("prev").onclick=()=>{if(page>1){page--;render()}};
+$("next").onclick=()=>{if(page<pdf.numPages){page++;render()}};
+$("in").onclick=()=>{scale=Math.min(3,scale+.2);render()};
+$("out").onclick=()=>{scale=Math.max(.6,scale-.2);render()};
+$("back").onclick=()=>{$("reader").hidden=true;$("library").hidden=false};
+$("login").onclick=async()=>{
+ const {error}=await db.auth.signInWithPassword({email:$("email").value,password:$("pass").value});
+ error?say("فشل الدخول: "+error.message):load();
 };
-render();
+$("logout").onclick=async()=>{await db.auth.signOut();load()};
+$("file").onchange=async e=>{
+ const f=e.target.files[0];if(!f)return;
+ const ext=f.name.split(".").pop().toLowerCase();
+ if(!["pdf","txt"].includes(ext)||f.size>50*1024*1024)return say("يُقبل PDF أو TXT بحجم لا يزيد على 50 ميغابايت.");
+ say("جارٍ الرفع…");
+ const key=Date.now()+"_"+enc(f.name.replace(/\.[^.]+$/,"").slice(0,60))+"."+ext;
+ const {error}=await books.upload(key,f,{contentType:ext==="pdf"?"application/pdf":"text/plain;charset=utf-8"});
+ e.target.value="";error?say("فشل الرفع: "+error.message):load();
+};
+if(URL_.startsWith("http")){db=supabase.createClient(URL_,KEY);books=db.storage.from("books");load()}
+else say("أضف بيانات Supabase داخل الملف أولًا.");
 </script>
 </body>
 </html>
